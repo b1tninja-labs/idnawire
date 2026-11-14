@@ -1,0 +1,76 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "idnawire"
+dynamic = ["version"]
+description = "IDNA 2008 (RFC 5890 to 5893, RFC 3492) in the standard library: Punycode, U-label and A-label conversion, derived properties, contextual rules and the Bidi rule"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+authors = [{ name = "Justin Capella" }]
+keywords = ["idna", "idna2008", "punycode", "idn", "domain", "unicode", "rfc5891"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Internet :: Name Service (DNS)",
+  "Typing :: Typed",
+]
+# Standard library only. Unicode data comes from `unicodedata`, so the Unicode version is the interpreter's.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-cov", "ruff", "mypy", "build"]
+
+[project.urls]
+Homepage = "https://github.com/b1tninja/idnawire"
+Repository = "https://github.com/b1tninja/idnawire"
+
+[tool.hatch.version]
+path = "idnawire/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["idnawire"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/idnawire/", "/tests/", "/docs/", "/README.md", "/ROADMAP.md", "/PLAN.md", "/CHANGELOG.md", "/LICENSE", "/NOTICE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "N", "UP", "SIM", "C4", "PT", "RUF", "S", "RET", "ARG"]
+ignore = [
+  "E501",  # line length is the formatter's job
+  "N818",  # IdnaError and LimitExceeded are the public names
+  "RUF001", # the tests spell real non-ASCII labels
+  "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S311", "ARG001", "ARG002", "PT011", "PT012"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.12"
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+strict_equality = true
+disallow_untyped_defs = true
