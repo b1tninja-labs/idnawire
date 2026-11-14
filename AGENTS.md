@@ -29,13 +29,17 @@ Unicode version is the interpreter's: say so in anything that depends on it.
 1. **Roadmap honesty.** `[ok]` only if the test named in the Evidence cell exists and passes.
 2. **No mapping.** Input is NFC and already lowercase; uppercase, NFD and compatibility forms are refused, not fixed
    (RFC 5891 sections 4.1 and 5.2). Do not add case folding or UTS #46 behaviour; `idna.mapping` is `[no]`.
-3. **Fail closed on unknown data.** A code point newer than `unicodedata` is UNASSIGNED and refused. A property this
-   project cannot compute exactly (`Script`, `Joining_Type` L, D and R) either follows a documented approximation or
-   refuses; it never guesses "valid".
+3. **Fail closed on unknown data.** A code point newer than `unicodedata` is UNASSIGNED and refused. `Script` and
+   `Joining_Type` come from `idnawire/_ucd_tables.py` (generated from Scripts.txt and ArabicShaping.txt 16.0.0 by
+   `tools/gen_ucd_tables.py`) and are exact only when the interpreter's Unicode version equals the table's; on any other
+   interpreter a property this project cannot compute exactly either follows a documented approximation or refuses; it
+   never guesses "valid". Never edit the generated module by hand: regenerate it.
 4. **Only `IdnaError` escapes** on hostile input, and every input is length-checked before work (`Limits`).
 5. **RFC text is read, not remembered.** Every rule id (`rfc5891-4.2.3.1`) names a section that was read. Where an erratum
    or an update (RFC 8753) changes a rule, the code follows the update and the test names it.
-6. **Real Unicode or RFC data is not committed.** Tests read the RFC tables from `IDNAWIRE_RFC_DIR`.
+6. **Real Unicode or RFC data is not committed.** Tests read the RFC tables from `IDNAWIRE_RFC_DIR`, the Unicode
+   files from `IDNAWIRE_UCD_DIR` and the IANA registry CSV from `IDNAWIRE_IANA_DIR`; each is pinned by size and sha256
+   and the tests skip loudly without it. The generated `_ucd_tables.py` is derived ranges, not a copy of a file.
 
 ## Style
 

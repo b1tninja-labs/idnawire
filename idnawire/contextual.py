@@ -7,8 +7,9 @@ the corrected one of item 2: its regular-expression branch matches around *this*
 The pseudo-code's "Undefined" (a ``Before`` or ``After`` off either end of the label) ends the rule at once
 and is not True, so the label is invalid (RFC 5891 section 4.2.3.3: "negative or inconclusive").
 
-Two properties are not exact; see `idnawire.ucd`: `script_of` is approximate and the Joining_Type
-letters L, D and R are unknown unless the caller supplies a ``joining_type`` function. With the default,
+Two properties are exact only when the interpreter's Unicode version is the one of the generated tables
+(`idnawire._ucd_tables`); see `idnawire.ucd`. On any other interpreter `script_of` is approximate and the Joining_Type
+letters L, D and R are unknown unless the caller supplies a ``joining_type`` function. Then, with the default,
 the joining branch of the ZWNJ rule fails closed; the Virama branch is exact.
 """
 

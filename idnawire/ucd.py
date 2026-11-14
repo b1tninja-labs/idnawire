@@ -11,20 +11,32 @@ names, and nothing else the IDNA rules use. This module derives the rest and say
   LetterDigits (category Ll, Lu, Lo, Nd, Lm, Mn or Mc); a Cf or White_Space code point is DISALLOWED whether or not
   it is ignorable. The Mn, Mc and Lo members are the variation selectors (read from their names) and a short
   fixed list, `_OTHER_DEFAULT_IGNORABLE`.
-* ``Script`` is **approximate**: `script_of` answers for the five scripts the contextual rules name
-  (Greek, Hebrew, Hiragana, Katakana, Han) from the character name and says nothing for any other
-  code point. It never reads Scripts.txt. See ``ROADMAP.md`` row ``idna.ucd.script``.
-* ``Joining_Type`` is **partial**: `default_joining_type` knows only that a nonspacing mark, enclosing
-  mark or format character is Transparent (T). L, D and R need ArabicShaping.txt, which this project has not
-  read, so the ZERO WIDTH NON-JOINER joining branch cannot succeed by default (it fails closed). See
-  ``ROADMAP.md`` row ``idna.ucd.joining``.
+* ``Script`` is **exact when the interpreter's Unicode version is the one of the generated table**
+  (`_ucd_tables.UNICODE_VERSION`, built from Scripts.txt by ``tools/gen_ucd_tables.py``): `script_of` answers
+  for the five scripts the contextual rules name (Greek, Hebrew, Hiragana, Katakana, Han) from that table, and
+  with ``None`` for every other code point. On any other interpreter it falls back to `approximate_script_of`,
+  which reads the character name and is wrong for several hundred code points (Hentaigana, the circled
+  Katakana, a few Common characters named GREEK). See ``ROADMAP.md`` row ``idna.ucd.script``.
+* ``Joining_Type`` is **exact on the same condition**: `default_joining_type` answers L, D, R, C, T and U from the
+  explicit entries of ArabicShaping.txt, then T for General_Category Mn, Me or Cf and U for the rest, as that file's
+  header says. On any other interpreter it knows only that a nonspacing mark, enclosing mark or format character
+  is Transparent (T) and answers ``None`` otherwise, so the ZERO WIDTH NON-JOINER joining branch fails closed.
+  See ``ROADMAP.md`` row ``idna.ucd.joining``.
 
 `unicode_version()` is the interpreter's. Code points assigned in a later Unicode version are UNASSIGNED here.
 """
 
 from __future__ import annotations
 
+import bisect
 import unicodedata
+
+from . import _ucd_tables
+
+#: True when the interpreter's Unicode version is the one `_ucd_tables` was generated from.
+_TABLES_EXACT = unicodedata.unidata_version == _ucd_tables.UNICODE_VERSION
+_SCRIPT_STARTS = [lo for lo, _, _ in _ucd_tables.SCRIPT_RANGES]
+_JOINING_STARTS = [lo for lo, _, _ in _ucd_tables.JOINING_RANGES]
 
 _OTHER_DEFAULT_IGNORABLE = frozenset({0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFFA0})
 _WHITE_SPACE = frozenset(
@@ -107,11 +119,34 @@ def in_ignorable_block(cp: int) -> bool:
     return 0x20D0 <= cp <= 0x20FF or 0x1D100 <= cp <= 0x1D1FF or 0x1D200 <= cp <= 0x1D24F
 
 
+def _in_ranges(starts: list[int], ranges: tuple[tuple[int, int, str], ...], cp: int) -> str | None:
+    i = bisect.bisect_right(starts, cp) - 1
+    if i >= 0 and ranges[i][0] <= cp <= ranges[i][1]:
+        return ranges[i][2]
+    return None
+
+
+def table_script_of(cp: int) -> str | None:
+    """The generated table's answer (the five scripts, else ``None``), whatever the interpreter's version."""
+    return _in_ranges(_SCRIPT_STARTS, _ucd_tables.SCRIPT_RANGES, cp)
+
+
 def script_of(cp: int) -> str | None:
     """The script among ``Greek``, ``Hebrew``, ``Hiragana``, ``Katakana``, ``Han``, else ``None``.
 
-    Approximate: from the character name, with the Common exceptions in `_NAME_PREFIX_EXCEPTIONS`.
-    ``None`` means "none of these five", not "Common".
+    Exact (from Scripts.txt through the generated table) when the interpreter carries the table's Unicode
+    version, otherwise `approximate_script_of`. ``None`` means "none of these five", not "Common".
+    """
+    if _TABLES_EXACT:
+        return table_script_of(cp)
+    return approximate_script_of(cp)
+
+
+def approximate_script_of(cp: int) -> str | None:
+    """`script_of` from the character name, with the Common exceptions in `_NAME_PREFIX_EXCEPTIONS`.
+
+    Kept as the fallback for an interpreter whose Unicode version is not the table's. Against Scripts.txt 16.0.0
+    it is wrong for 497 code points (see ``tests/test_ucd_crosscheck.py``).
     """
     if cp in _NAME_PREFIX_EXCEPTIONS:
         return None
@@ -129,11 +164,24 @@ def script_of(cp: int) -> str | None:
     return None
 
 
-def default_joining_type(cp: int) -> str | None:
-    """``"T"`` for a transparent code point, else ``None`` (unknown, not "non-joining").
+def table_joining_type(cp: int) -> str | None:
+    """The explicit ArabicShaping.txt entry for ``cp`` from the generated table, else ``None``."""
+    return _in_ranges(_JOINING_STARTS, _ucd_tables.JOINING_RANGES, cp)
 
-    The Transparent set is DerivedJoiningType's: Mn, Me and Cf, except the two join controls.
+
+def default_joining_type(cp: int) -> str | None:
+    """The Joining_Type of ``cp``: L, D, R, C, T or U when exact, else ``"T"`` or ``None`` (unknown).
+
+    When the interpreter carries the table's Unicode version the answer is exact: the explicit entry of
+    ArabicShaping.txt, else T for General_Category Mn, Me or Cf, else U. Otherwise only the Transparent set
+    is known (Mn, Me and Cf, except the two join controls) and everything else is ``None``, which is "unknown",
+    not "non-joining", so the ZWNJ joining branch fails closed.
     """
+    if _TABLES_EXACT:
+        explicit = table_joining_type(cp)
+        if explicit is not None:
+            return explicit
+        return "T" if category(cp) in ("Mn", "Me", "Cf") else "U"
     if cp in (0x200C, 0x200D):
         return None
     return "T" if category(cp) in ("Mn", "Me", "Cf") else None

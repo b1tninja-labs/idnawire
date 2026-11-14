@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable
 
 import pytest
@@ -43,9 +44,32 @@ def test_a_join_control_at_the_start_is_undefined_and_so_invalid() -> None:
 def test_zwnj_between_joining_letters_needs_a_joining_type_table() -> None:
     label = "ب" + ZWNJ + "ا"
     check_context(label, props=PERSIAN)
-    # The default has no L, D or R, so the joining branch fails closed rather than guessing.
+    # An interpreter whose Unicode version is not the generated table's knows no L, D or R, so the
+    # joining branch fails closed rather than guessing.
+    unknown = Properties(
+        joining_type=lambda cp: "T" if unicodedata.category(chr(cp)) in ("Mn", "Me", "Cf") else None
+    )
     with pytest.raises(ContextError):
-        check_context(label)
+        check_context(label, props=unknown)
+
+
+def test_default_joining_type_is_exact_when_the_table_matches_the_interpreter() -> None:
+    if not ucd._TABLES_EXACT:
+        pytest.skip("this interpreter's Unicode version is not the generated table's")
+    check_context("ب" + ZWNJ + "ا")  # D, ZWNJ, R: valid on the default properties
+    with pytest.raises(ContextError):
+        check_context("ا" + ZWNJ + "ا")  # R before is not L or D
+
+
+def test_fallback_when_the_table_does_not_match_the_interpreter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ucd, "_TABLES_EXACT", False)
+    assert ucd.default_joining_type(0x0628) is None  # unknown, not "non-joining"
+    assert ucd.default_joining_type(0x0300) == "T"
+    assert ucd.script_of(0x03B1) == "Greek"  # the name-based approximation still answers
+    with pytest.raises(ContextError):
+        check_context("ب" + ZWNJ + "ا")
 
 
 def test_zwnj_joining_branch_skips_transparent_characters_on_both_sides() -> None:
@@ -140,5 +164,6 @@ def test_script_names_the_five_scripts_and_nothing_else() -> None:
     assert ucd.script_of(0x65E5) == "Han"
     assert ucd.script_of(0x3005) == "Han"
     assert ucd.script_of(0x0061) is None
-    assert ucd.script_of(0x0375) is None
+    # the keraia is itself Greek (Scripts.txt); the name-based fallback excludes it
+    assert ucd.script_of(0x0375) == ("Greek" if ucd._TABLES_EXACT else None)
     assert ucd.script_of(0x0345) is None  # combining Greek ypogegrammeni is Inherited
