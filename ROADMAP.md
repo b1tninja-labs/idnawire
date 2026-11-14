@@ -79,6 +79,7 @@ Row ids are lowercase: `idna.<area>.<what>`. Sources are in `docs/rfc-map.md`.
 | `idna.limits.dns` | 63 octets per label in ACE, 253 per name, 127 labels | RFC 5890 section 2.3.1; RFC 1035 section 2.3.4 | `[ok]` | `tests/test_label.py::test_name_length_and_label_count_limits` |
 | `idna.limits.hostile` | only `IdnaError` escapes on seeded random input, in both modes | hostile-input posture | `[ok]` | `tests/test_label.py::test_hostile_strings_raise_only_idna_errors` |
 | `idna.limits.bounds` | oversized input is refused before work | hostile-input posture | `[ok]` | `tests/test_label.py::test_oversized_input_is_refused_before_work` |
+| `idna.homograph.readme` | a homograph label (all Cyrillic) and a mixed-script label are valid and accepted in both modes, because RFC 5891 and RFC 5893 do not refuse them and RFC 5891 section 4.3 leaves confusability to registries; the README says so and tells a caller to compare A-labels and add its own confusable policy (round 12 review C2 note). Errata read for RFC 5891 (3969, held, editorial) and RFC 5893 (none); RFC text read from the mirror because the rfclib MCP was not connected | RFC 5891 section 4.3, RFC 5894 sections 3.2 and 3.3 | `[ok]` | `tests/test_label.py::test_homograph_and_mixed_script_labels_are_valid_idna_and_the_readme_says_so` |
 | `idna.mapping` | UTS #46 style mapping and the RFC 5894 mapping discussion | RFC 5891 section 5.2 puts mapping outside the protocol | `[no]` | none (deliberate: the protocol takes NFC input and no mapping) |
 
 ## 2. Findings

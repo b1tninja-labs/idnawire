@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import pathlib
 import random
 
 import pytest
@@ -155,6 +156,22 @@ def test_name_with_an_empty_or_invalid_label_is_refused(bad: str) -> None:
 def test_ideographic_full_stop_is_not_a_separator() -> None:
     with pytest.raises(InvalidLabel):
         to_ascii("example。com")
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+def test_homograph_and_mixed_script_labels_are_valid_idna_and_the_readme_says_so(
+    mode: Mode,
+) -> None:
+    # RFC 5891 section 4.3 leaves confusability to registries; the README warns callers, so pin the behaviour
+    mixed = "exаmple.com"  # Latin letters with a Cyrillic a
+    all_cyrillic = "аррӏе.com"  # reads as "apple" in many fonts
+    assert to_ascii(mixed, mode) == "xn--exmple-4nf.com"
+    assert to_unicode(to_ascii(all_cyrillic, mode), mode) == all_cyrillic
+    readme = (pathlib.Path(__file__).resolve().parent.parent / "README.md").read_text(
+        encoding="utf-8"
+    )
+    assert "Valid is not safe" in readme
+    assert "RFC 5891 section 4.3" in readme
 
 
 def test_name_length_and_label_count_limits() -> None:
