@@ -1,0 +1,10 @@
+name: Install idnawire
+description: >-
+  Installs idnawire from the checked-out action directory, so a workflow in another private repository
+  of the organization can use it without a deploy key or a token of its own.
+runs:
+  using: composite
+  steps:
+    - name: pip install
+      shell: bash
+      run: python -m pip install --no-deps "$GITHUB_ACTION_PATH"
